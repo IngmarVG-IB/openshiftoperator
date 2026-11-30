@@ -90,6 +90,7 @@ var (
 // -v a fully-skipped run just prints "ok" -- which is why `make test-integration` always
 // passes -v (see the Makefile and docs/testing.md).
 func TestMain(m *testing.M) {
+	useBearerToken()
 	if os.Getenv(envAPIKey) == "" {
 		os.Exit(m.Run())
 	}
