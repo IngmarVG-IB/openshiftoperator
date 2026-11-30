@@ -157,9 +157,10 @@ Constructors with required args: `dnsconfig.NewView(name)`, `dnsdata.NewRecord(r
 Two mechanisms:
 
 1. Dedicated endpoints on the parent service, which allocate and reserve in one call but
-   accept only `count` and `contiguous`, so names, comment and tags need a follow-up PATCH:
-   - `SubnetAPI.CreateNextAvailableIP(ctx, id).Count(1).Execute()` (`POST /ipam/subnet/{id}/nextavailableip`), same on `RangeAPI` and `AddressBlockAPI`. `ListNextAvailableIP` previews without reserving.
-   - `AddressBlockAPI.CreateNextAvailableSubnet(ctx, id).Cidr(n).Count(1)` and `CreateNextAvailableAB` for child subnets and blocks.
+   take query parameters only, none of them `tags`, so the ownership tags need a follow-up
+   PATCH:
+   - `SubnetAPI.CreateNextAvailableIP(ctx, id).Count(1).Execute()` (`POST /ipam/subnet/{id}/nextavailableip`), same on `RangeAPI` and `AddressBlockAPI`. Takes `count` and `contiguous` only, so names, comment, `hwaddr` and `interface` need the PATCH too. `ListNextAvailableIP` previews without reserving.
+   - `AddressBlockAPI.CreateNextAvailableSubnet(ctx, id).Cidr(n).Count(1)` and `CreateNextAvailableAB` for child subnets and blocks. These take `cidr`, `count`, `name` and `comment`.
 2. `AddressAPI.Create` with the `address` field set to `<parent resource id>/nextavailableip`
    (`ipam/subnet/<uuid>/nextavailableip`, `ipam/range/<uuid>/nextavailableip` or
    `ipam/address_block/<uuid>/nextavailableip`) instead of a literal IP. This is exactly
@@ -177,6 +178,8 @@ three in a mutex keyed on the parent id with the comment "This is necessary to p
 the same block being returned", so the API does not guarantee uniqueness under
 concurrent next-available requests. The operator serialises these creates per parent id
 the same way.
+
+Mechanism 2 is not in the CSP API reference; see [Open questions](#open-questions), 1.
 
 ### FixedAddress
 
@@ -272,3 +275,40 @@ addr := res2.GetResults()[0]   // addr.GetAddress(), addr.GetId()
 
 Note that the path parameter for the dedicated next-available endpoints is the bare UUID,
 not the `ipam/subnet/` prefixed id (**verify**).
+
+## Open questions
+
+Questions only Infoblox can answer. The **verify** items above are different: the
+integration suite answers those against a tenant.
+
+1. **Next-available in the `address` field is undocumented.** The CSP API reference
+   describes `address` only as `a.b.c.d` on Address and `a.b.c.d/n` on Subnet and Address
+   Block. Nothing in it says a create body may carry `<parent id>/nextavailableip`,
+   `/nextavailablesubnet` or `/nextavailableaddressblock` instead (mechanism 2 above), yet
+   every next-available create the operator makes depends on it
+   (`internal/controller/address_adapter.go`, `subnet_adapter.go`,
+   `addressblock_adapter.go`). Infoblox's Terraform provider and Ansible collection use the
+   same form, and `test/integration/nextavailable_test.go` shows it working today for
+   addresses and subnets, but there is no contract behind it, so a server change can break
+   it without notice. The suite covers neither the address block form nor concurrent
+   callers.
+
+   The documented endpoints (mechanism 1) cannot replace it, because none of them takes
+   tags. Using them means a second request to PATCH the ownership tags on. A next-available
+   object has no natural key, so the uid tag is the only way the operator finds it again
+   (`Find` returns nothing when `spec.address` is empty). If the operator stops between the
+   two requests, the object stays untagged, the next pass allocates another one, and the
+   first leaks until someone deletes it by hand.
+
+   Uniqueness under concurrent next-available requests is undocumented too. The operator's
+   per-parent mutex covers one process only. It does nothing for a second operator, a
+   Terraform run or a script allocating from the same parent on the same tenant.
+
+   What the operator needs from Infoblox:
+   - either document the `address`-field form as supported on Address, Subnet and Address
+     Block creates, or accept a full create body (at least `tags`, and for addresses
+     `names`, `hwaddr` and `interface`) on the dedicated next-available endpoints;
+   - and in both cases, guarantee that concurrent next-available requests against one
+     parent never return the same address, subnet or block.
+
+   Status: to be raised with Infoblox product management (2026-11-30).

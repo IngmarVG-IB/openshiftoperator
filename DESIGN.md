@@ -321,7 +321,8 @@ one atomic `AddressAPI.Create` call with `address` set to `<parent id>/nextavail
 Terraform provider uses, so names, comment and the ownership tags land in the same
 request. The Terraform provider serialises these creates per parent with a mutex; the
 IPAM adapter does the same. The dedicated `CreateNextAvailableIP` endpoints are not used
-for allocation because they cannot tag in the same call. The controller never allocates
+for allocation because they cannot tag in the same call. The `address`-field form is not
+in the CSP API reference (open question 9). The controller never allocates
 twice: once `status.id` is set the object is only read, patched or deleted, and a failed
 status write after a successful allocation is recovered by looking the address up by its
 `uid` tag before creating again.
@@ -1045,6 +1046,14 @@ Integration tests never touch objects that lack the run's tags.
    undocumented for IPAM and DNS. The design does not depend on it.
 8. **Option code id prefix** (`dhcp/option_code/<uuid>`) is inferred from convention, not
    documented; the CRD treats it as an opaque id.
+9. **Next-available in the `address` field is undocumented.** Every next-available create
+   (section 4.4) puts `<parent id>/nextavailableip`, `/nextavailablesubnet` or
+   `/nextavailableaddressblock` in the `address` field, a form the CSP API reference never
+   mentions: it describes `address` only as `a.b.c.d` or `a.b.c.d/n`. The Infoblox Terraform
+   provider and Ansible collection depend on it too, but no contract backs it. The
+   documented next-available endpoints take no tags, and the API documents no uniqueness
+   guarantee for concurrent callers. Details and the ask to Infoblox are in
+   docs/uddi-api-notes.md, Open questions 1.
 
 Known limitations of the object layer as shipped:
 
@@ -1063,7 +1072,8 @@ Resolved: MetalLB uses
 `metallb.io/loadBalancerIPs` (plus `metallb.io/address-pool`). Next-available creates use
 `<parent id>/nextavailableip|nextavailablesubnet|nextavailableaddressblock` in the
 `address` field (with `cidr` for the block forms) and need a per-parent mutex on the
-client side because the API can hand the same result to concurrent callers. Tag keys may
+client side because the API can hand the same result to concurrent callers. That the form
+works is resolved; that it is supported is not (open question 9). Tag keys may
 contain arbitrary characters. Address `names[].type` is an open string; `user` is the
 confirmed writable value.
 
