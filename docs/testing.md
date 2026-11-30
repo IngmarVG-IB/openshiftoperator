@@ -54,6 +54,14 @@ export UDDI_CSP_URL=https://csp.infoblox.com   # optional; this is already the S
 make test-integration
 ```
 
+Without an API key, the suite can also run on the JWT of an interactive portal login:
+set `UDDI_BEARER_TOKEN` instead of `UDDI_API_KEY`. The SDK only sends
+`Authorization: Token <key>`, so `test/integration/bearer_test.go` swaps in
+`Authorization: Bearer <jwt>` on `http.DefaultTransport` for the suite's own requests.
+The portal keeps the JWT of the signed-in account in `localStorage.userJWT`; it lasts
+about 30 minutes, which is enough for one run. Switch the portal to the right account
+before copying it, because the token is scoped to one account.
+
 `make test-integration` runs `go test -tags integration ./test/integration/... -v
 -count=1 -timeout 20m`. `-v` matters: without it, `go test` only prints "ok" for a
 passing (or fully-skipped) run and swallows every `t.Log`/`t.Skip` message, which is
@@ -126,6 +134,11 @@ covers:
    codes and logs the id prefixes of option codes and option spaces (DESIGN.md open
    question 8), the default DHCPv4 option space id, whether `routers` resolves
    unambiguously, and whether a `_filter` on `name` works for option codes.
+10. `test/integration/openquestions_test.go`: the `.../nextavailableaddressblock` form;
+    8 independent clients allocating from one subnet at once, each with its own client so
+    the operator's per-parent mutex does not serialise them; whether `_limit=1000` is
+    capped and whether `_offset` pages without overlap; and whether the dedicated
+    next-available preview takes the bare uuid, the prefixed id, or both.
 
 It also incidentally exercises a handful of client-layer behaviours worth knowing about
 regardless of their outcome: `dnsconfig.View.Name` and `ipam.IPSpace.Name` (and

@@ -321,7 +321,8 @@ one atomic `AddressAPI.Create` call with `address` set to `<parent id>/nextavail
 Terraform provider uses, so names, comment and the ownership tags land in the same
 request. The Terraform provider serialises these creates per parent with a mutex; the
 IPAM adapter does the same. The dedicated `CreateNextAvailableIP` endpoints are not used
-for allocation because they cannot tag in the same call. The controller never allocates
+for allocation because they cannot tag in the same call. The `address`-field form is not
+in the CSP API reference (open question 9). The controller never allocates
 twice: once `status.id` is set the object is only read, patched or deleted, and a failed
 status write after a successful allocation is recovered by looking the address up by its
 `uid` tag before creating again.
@@ -1038,13 +1039,23 @@ Integration tests never touch objects that lack the run's tags.
 4. **DHCP option codes by name**: worth a lookup cache in v1alpha1 or defer.
 5. **Wildcard router record**: resolved in milestone 7 by the DNSRecord source of
    DNSPublishPolicy; a hand-written wildcard Record covers clusters without DNSRecords.
-6. **Recycle bin visibility**: deletes of every kind we manage are soft (30 days, recycle
-   bin); whether recycled objects appear in List results or block reuse of a natural key
-   is undocumented and must be checked in the integration tests.
-7. **Duplicate create status code**: documented as 409 only for Threat Defense objects;
-   undocumented for IPAM and DNS. The design does not depend on it.
-8. **Option code id prefix** (`dhcp/option_code/<uuid>`) is inferred from convention, not
-   documented; the CRD treats it as an opaque id.
+6. **Recycle bin visibility**: resolved against a real tenant on 2026-11-30. A deleted
+   IPSpace or View no longer appears in a natural-key List, and the same name can be
+   re-created immediately.
+7. **Duplicate create status code**: resolved on 2026-11-30. A duplicate IPSpace or Record
+   fails with 409; a next-available create that loses a race fails with 400. The design
+   does not depend on either.
+8. **Option code id prefix**: resolved on 2026-11-30. Option codes are
+   `dhcp/option_code/<uuid>` and option spaces `dhcp/option_space/<uuid>`, as assumed.
+9. **Next-available in the `address` field is undocumented.** Every next-available create
+   (section 4.4) puts `<parent id>/nextavailableip`, `/nextavailablesubnet` or
+   `/nextavailableaddressblock` in the `address` field, a form the CSP API reference never
+   mentions: it describes `address` only as `a.b.c.d` or `a.b.c.d/n`. The Infoblox Terraform
+   provider and Ansible collection depend on it too, but no contract backs it. The
+   documented next-available endpoints take no tags. Concurrent callers are not handled
+   server side either: on 2026-11-30, 4 of 8 independent clients racing for one subnet
+   failed with HTTP 400 "already exists" instead of getting the next address. Details and
+   the ask to Infoblox are in docs/uddi-api-notes.md, Open questions 1.
 
 Known limitations of the object layer as shipped:
 
@@ -1062,8 +1073,12 @@ Known limitations of the object layer as shipped:
 Resolved: MetalLB uses
 `metallb.io/loadBalancerIPs` (plus `metallb.io/address-pool`). Next-available creates use
 `<parent id>/nextavailableip|nextavailablesubnet|nextavailableaddressblock` in the
-`address` field (with `cidr` for the block forms) and need a per-parent mutex on the
-client side because the API can hand the same result to concurrent callers. Tag keys may
+`address` field (with `cidr` for the block forms), confirmed for all three forms on
+2026-11-30. They need a per-parent mutex on the client side because the API gives racing
+callers the same candidate and fails all but the first with 400; it never hands out a
+duplicate. That the form works is resolved; that it is supported is not (open question 9).
+A PATCH of `tags` replaces the map, tenants do not cap `_limit` below 1000, and `_offset`
+pages cleanly (all 2026-11-30). Tag keys may
 contain arbitrary characters. Address `names[].type` is an open string; `user` is the
 confirmed writable value.
 
