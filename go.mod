@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/infobloxopen/universal-ddi-go-client v0.4.0
-	github.com/onsi/ginkgo/v2 v2.34.0
+	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
 	github.com/openshift/api v0.0.0-20260914154154-9edb1b2245e2
 	github.com/prometheus/client_golang v1.24.0
