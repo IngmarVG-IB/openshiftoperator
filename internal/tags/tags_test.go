@@ -51,6 +51,25 @@ func TestMergeOrdering(t *testing.T) {
 	}
 }
 
+// Universal DDI rejects a tag map with two keys that differ only in case ("duplicate key
+// after normalization"), so the source that wins also decides the spelling.
+func TestMergeIgnoresCase(t *testing.T) {
+	owner := map[string]string{KeyUID: "uid-1"}
+	defaults := map[string]string{"Environment": "prod", "Team": "platform", "UDDI_Operator_UID": "hijacked"}
+	spec := map[string]string{"environment": "staging", "App": "one", "app": "two"}
+	want := map[string]string{
+		"environment": "staging",  // spec wins over the Connection's defaults
+		"Team":        "platform", // no other spelling, kept as written
+		"app":         "two",      // two spellings in one source: the last in sorted order
+		KeyUID:        "uid-1",
+	}
+	for range 20 { // map iteration order must not matter
+		if got := Merge(owner, defaults, spec); !reflect.DeepEqual(got, want) {
+			t.Fatalf("Merge() = %#v, want %#v", got, want)
+		}
+	}
+}
+
 func TestMergeDoesNotAliasInputs(t *testing.T) {
 	spec := map[string]string{"env": "prod"}
 	got := Merge(nil, nil, spec)

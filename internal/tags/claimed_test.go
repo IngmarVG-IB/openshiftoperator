@@ -39,6 +39,10 @@ func TestClaimedByOther(t *testing.T) {
 		{"same owner value on another cluster", managed("cluster-2", owner, "uid-c2"), true,
 			"team-a/View/default on cluster cluster-2"},
 		{"uid tag without the managed marker", map[string]string{KeyUID: "uid-x"}, false, ""},
+		{"another CR's tags in the tenant's own spelling", map[string]string{
+			"UDDI_OPERATOR_MANAGED": ValueManaged, "UDDI_OPERATOR_CLUSTER": cluster,
+			"UDDI_OPERATOR_OWNER": "team-b/View/default", "UDDI_OPERATOR_UID": "uid-b",
+		}, true, "team-b/View/default"},
 		{"managed marker without a uid", map[string]string{KeyManaged: ValueManaged}, false, ""},
 	}
 	for _, tt := range tests {
@@ -48,5 +52,17 @@ func TestClaimedByOther(t *testing.T) {
 				t.Fatalf("ClaimedByOther = (%q, %v), want (%q, %v)", claimant, other, tt.claimant, tt.wantOther)
 			}
 		})
+	}
+}
+
+// A tenant that defined a tag key itself returns it in its own spelling. The ownership
+// check must still recognise it, or deleting the CR would leave its object behind.
+func TestOwnedByIgnoresCase(t *testing.T) {
+	stored := map[string]string{"UDDI_OPERATOR_UID": "uid-mine"}
+	if !OwnedBy(stored, "uid-mine") {
+		t.Error("OwnedBy = false for our own uid in another spelling, want true")
+	}
+	if OwnedBy(stored, "uid-other") || OwnedBy(stored, "") {
+		t.Error("OwnedBy = true for a uid that is not ours, want false")
 	}
 }
