@@ -259,7 +259,10 @@ type RegistrationState struct {
 	Node string
 	// Interface is the LabelInterface label; empty for a Node's primary registration.
 	Interface string
-	Ready     bool
+	// Address is the object's spec.address. It is immutable, so a registration that needs
+	// another one has to be replaced.
+	Address string
+	Ready   bool
 	// Reason and Message come from the object's Ready condition when it is not Ready.
 	Reason  string
 	Message string
@@ -277,6 +280,17 @@ type DesiredRegistration struct {
 	Annotations      map[string]string
 	AddressSpec      *uddiv1alpha1.AddressSpec
 	FixedAddressSpec *uddiv1alpha1.FixedAddressSpec
+}
+
+// Address returns the spec.address the object is to have, or "" when its spec is missing.
+func (d DesiredRegistration) Address() string {
+	switch {
+	case d.AddressSpec != nil:
+		return d.AddressSpec.Address
+	case d.FixedAddressSpec != nil:
+		return d.FixedAddressSpec.Address
+	}
+	return ""
 }
 
 // Release deletes a generated object that should no longer exist (Node gone, opted out,

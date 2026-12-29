@@ -739,7 +739,9 @@ Pipeline per reconcile, pure functions in `internal/hostreg` plus a thin control
 6. **Release.** A Node that is no longer selected, opted out, or whose kind changed has its
    old object deleted; the object's finalizer removes it from Universal DDI. Node deletion
    garbage-collects the object. Policy deletion leaves objects in place (they carry their
-   ownership tags and can be re-adopted).
+   ownership tags and can be re-adopted). `spec.address` is immutable, so a Node whose
+   address changed has its object deleted and, once that is gone, registered again; the
+   object counts as pending in between.
 7. **Status.** `registered`, `pending`, `skipped`, `observedGeneration`.
    `Ready=True/Registered` when nothing is pending and no `SpaceNotReady` skip remains;
    `Ready=False/RegistrationsPending` while objects are not Ready;
