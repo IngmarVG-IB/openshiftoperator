@@ -25,7 +25,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -87,12 +86,7 @@ type Resolver struct {
 	AllowedHosts []string
 
 	mu    sync.Mutex
-	cache map[string]cacheEntry
-}
-
-type cacheEntry struct {
-	key    string
-	client *uddi.Client
+	cache map[string]*uddi.Client
 }
 
 // Resolved is everything a reconciler needs from a Connection.
@@ -178,19 +172,20 @@ func (r *Resolver) ClientFor(ctx context.Context, conn *uddiv1alpha1.Connection)
 
 	cacheKey := fmt.Sprintf("%s/%s|%s|%s", conn.Namespace, conn.Name, secret.ResourceVersion, specHash(conn))
 
+	// The lock is held while the client is built, which does no I/O. Reconcilers that miss
+	// the cache together must share one client: the rate limiter and the lock that
+	// serialises next-available allocation live in it.
 	r.mu.Lock()
-	if e, hit := r.cache[cacheKey]; hit && e.key == cacheKey {
-		r.mu.Unlock()
-		return e.client, nil
+	defer r.mu.Unlock()
+	if c, hit := r.cache[cacheKey]; hit {
+		return c, nil
 	}
-	r.mu.Unlock()
 
 	rps, burst := rateLimit(conn)
 	cfg := uddi.Config{
 		CSPURL:         conn.CSPURL(),
 		APIKey:         strings.TrimSpace(string(raw)),
 		ClientName:     conn.ClientName(),
-		DefaultTags:    conn.Spec.DefaultTags,
 		RateLimitRPS:   rps,
 		RateLimitBurst: burst,
 		// Every API metric carries this as its connection label.
@@ -206,9 +201,8 @@ func (r *Resolver) ClientFor(ctx context.Context, conn *uddiv1alpha1.Connection)
 		return nil, err
 	}
 
-	r.mu.Lock()
 	if r.cache == nil {
-		r.cache = map[string]cacheEntry{}
+		r.cache = map[string]*uddi.Client{}
 	}
 	// Only one entry per Connection is kept, so rotating the key evicts the old client.
 	for k := range r.cache {
@@ -216,9 +210,7 @@ func (r *Resolver) ClientFor(ctx context.Context, conn *uddiv1alpha1.Connection)
 			delete(r.cache, k)
 		}
 	}
-	r.cache[cacheKey] = cacheEntry{key: cacheKey, client: c}
-	r.mu.Unlock()
-
+	r.cache[cacheKey] = c
 	return c, nil
 }
 
@@ -279,20 +271,11 @@ func rateLimit(conn *uddiv1alpha1.Connection) (float64, int) {
 // contents are deliberately not part of it: the Secret's resourceVersion covers those.
 func specHash(conn *uddiv1alpha1.Connection) string {
 	rps, burst := rateLimit(conn)
-	lines := make([]string, 0, 4+len(conn.Spec.DefaultTags))
-	lines = append(lines,
+	lines := []string{
 		fmt.Sprintf("url=%s", conn.CSPURL()),
 		fmt.Sprintf("client=%s", conn.ClientName()),
 		fmt.Sprintf("secret=%s/%s", conn.Spec.SecretRef.Name, conn.SecretKey()),
 		fmt.Sprintf("rate=%g/%d", rps, burst),
-	)
-	keys := make([]string, 0, len(conn.Spec.DefaultTags))
-	for k := range conn.Spec.DefaultTags {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		lines = append(lines, fmt.Sprintf("tag=%s=%s", k, conn.Spec.DefaultTags[k]))
 	}
 	sum := sha256.Sum256([]byte(strings.Join(lines, "\n") + "\n"))
 	return hex.EncodeToString(sum[:])[:16]

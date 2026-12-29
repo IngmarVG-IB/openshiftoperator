@@ -48,8 +48,6 @@ type Config struct {
 	// purely additive field: callers such as internal/connection that never set it get
 	// an empty "connection" label and nothing else changes.
 	ConnectionLabel string
-	// DefaultTags are merged by the SDK into every taggable request body.
-	DefaultTags map[string]string
 	// RateLimitRPS is the client-side sustained request rate. Zero disables limiting.
 	RateLimitRPS float64
 	// RateLimitBurst is the client-side token bucket size.
@@ -103,6 +101,11 @@ func NewSDKClient(cfg Config) (*Client, error) {
 // The SDK retry must stay off: it also repeats POSTs, and without an idempotency key a
 // repeated create can make a second object. The SDK limiter would cap a Connection whose
 // rateLimit asks for more than its default of 25 requests per second.
+//
+// option.WithDefaultTags is deliberately not used for a Connection's defaultTags. The SDK
+// adds those tags to every request body, including a PATCH that does not touch the tags,
+// and Universal DDI replaces the whole tag map on a PATCH: the ownership tags and every
+// tag somebody else set would be lost. The reconcile loop merges the defaults itself.
 func sdkOptions(cfg Config, httpClient *http.Client) []option.ClientOption {
 	opts := []option.ClientOption{
 		option.WithAPIKey(cfg.APIKey),
@@ -115,9 +118,6 @@ func sdkOptions(cfg Config, httpClient *http.Client) []option.ClientOption {
 	}
 	if cfg.ClientName != "" {
 		opts = append(opts, option.WithClientName(cfg.ClientName))
-	}
-	if len(cfg.DefaultTags) > 0 {
-		opts = append(opts, option.WithDefaultTags(cfg.DefaultTags))
 	}
 	if cfg.Debug {
 		opts = append(opts, option.WithDebug(true))
