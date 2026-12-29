@@ -62,12 +62,6 @@ func (r *Resolver) Get(ctx context.Context, c client.Reader) (string, error) {
 	return r.id, r.err
 }
 
-// Set overrides the cached value. Tests use it to pin a known id.
-func (r *Resolver) Set(id string) {
-	r.once.Do(func() {})
-	r.id, r.err = id, nil
-}
-
 func discover(ctx context.Context, c client.Reader) (string, error) {
 	if v := os.Getenv(EnvVar); v != "" {
 		return v, nil
