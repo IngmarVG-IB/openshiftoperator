@@ -12,7 +12,7 @@ envtest that needs a real Route resource.
 Copied verbatim (not generated, not hand-edited) from the Go module cache:
 
 ```
-github.com/openshift/api@v0.0.0-20260914154154-9edb1b2245e2/route/v1/zz_generated.crd-manifests/routes.crd.yaml
+github.com/openshift/api@v0.0.0-20261222181903-40a487067b99/route/v1/zz_generated.crd-manifests/routes.crd.yaml
 ```
 
 that is,
@@ -97,7 +97,7 @@ it enforces the required `dnsManagementPolicy`, `dnsName`, `recordTTL`, `recordT
 The source is:
 
 ```
-github.com/openshift/api@v0.0.0-20260914154154-9edb1b2245e2/operatoringress/v1/zz_generated.crd-manifests/0000_50_dns_01_dnsrecords-Default.crd.yaml
+github.com/openshift/api@v0.0.0-20261222181903-40a487067b99/operatoringress/v1/zz_generated.crd-manifests/0000_50_dns_01_dnsrecords-Default.crd.yaml
 ```
 
 The first line of the fixture is a comment recording that path; everything after it is

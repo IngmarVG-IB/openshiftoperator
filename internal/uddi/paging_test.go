@@ -34,7 +34,6 @@ import (
 	"github.com/infobloxopen/universal-ddi-go-client/dnsconfig"
 	"github.com/infobloxopen/universal-ddi-go-client/dnsdata"
 	"github.com/infobloxopen/universal-ddi-go-client/ipam"
-	"github.com/infobloxopen/universal-ddi-go-client/option"
 )
 
 // apiPrefix is the path every generated Universal DDI request starts with.
@@ -270,11 +269,7 @@ func newTestSDK(t *testing.T, baseURL string) *Client {
 		t.Fatalf("outermost transport is %T, want *retryTransport", httpClient.Transport)
 	}
 	rt.sleep = noSleep
-	c := &sdkClient{api: sdk.NewAPIClient(
-		option.WithAPIKey("test-key"),
-		option.WithCSPUrl(baseURL),
-		option.WithHTTPClient(httpClient),
-	)}
+	c := &sdkClient{api: sdk.NewAPIClient(sdkOptions(Config{APIKey: "test-key", CSPURL: baseURL}, httpClient)...)}
 	return &Client{DNSConfig: c, DNSData: c, IPAM: c, DHCP: c}
 }
 

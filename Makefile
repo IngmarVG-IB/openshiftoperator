@@ -255,13 +255,13 @@ ENVTEST ?= $(LOCALBIN)/setup-envtest
 GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
 
 ## Tool Versions
-KUSTOMIZE_VERSION ?= v5.6.0
+KUSTOMIZE_VERSION ?= v5.8.3
 CONTROLLER_TOOLS_VERSION ?= v0.20.1
 #ENVTEST_VERSION is the version of controller-runtime release branch to fetch the envtest setup script (i.e. release-0.20)
 ENVTEST_VERSION ?= $(shell go list -m -f "{{ .Version }}" sigs.k8s.io/controller-runtime | awk -F'[v.]' '{printf "release-%d.%d", $$2, $$3}')
 #ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
 ENVTEST_K8S_VERSION ?= $(shell go list -m -f "{{ .Version }}" k8s.io/api | awk -F'[v.]' '{printf "1.%d", $$3}')
-GOLANGCI_LINT_VERSION ?= v2.15.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
@@ -332,10 +332,15 @@ bundle: manifests kustomize operator-sdk ## Generate bundle manifests and metada
 	# operator-sdk has no flag for the OpenShift-support bundle annotation, so stamp it into
 	# the annotations file and mirror it as a LABEL in bundle.Dockerfile, matching the
 	# `minKubeVersion: 1.29.0` / OpenShift 4.16 floor declared in the CSV.
-	grep -q 'com.redhat.openshift.versions' bundle/metadata/annotations.yaml || \
-		sed -i '/operators.operatorframework.io.bundle.channels.v1/a\  com.redhat.openshift.versions: "v4.16"' bundle/metadata/annotations.yaml
-	grep -q 'com.redhat.openshift.versions' bundle.Dockerfile || \
-		sed -i '/LABEL operators.operatorframework.io.bundle.channels.v1/a\LABEL com.redhat.openshift.versions="v4.16"' bundle.Dockerfile
+	# awk rather than `sed -i`, whose syntax differs between GNU and macOS.
+	grep -q 'com.redhat.openshift.versions' bundle/metadata/annotations.yaml || { \
+		awk '{print} /operators.operatorframework.io.bundle.channels.v1/ {print "  com.redhat.openshift.versions: \"v4.16\""}' \
+			bundle/metadata/annotations.yaml > bundle/metadata/annotations.yaml.tmp && \
+		mv bundle/metadata/annotations.yaml.tmp bundle/metadata/annotations.yaml; }
+	grep -q 'com.redhat.openshift.versions' bundle.Dockerfile || { \
+		awk '{print} /LABEL operators.operatorframework.io.bundle.channels.v1/ {print "LABEL com.redhat.openshift.versions=\"v4.16\""}' \
+			bundle.Dockerfile > bundle.Dockerfile.tmp && \
+		mv bundle.Dockerfile.tmp bundle.Dockerfile; }
 	$(OPERATOR_SDK) bundle validate ./bundle
 
 .PHONY: bundle-build

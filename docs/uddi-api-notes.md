@@ -6,8 +6,8 @@ integration tests before the behaviour is relied on.
 
 ## Module
 
-- Use `github.com/infobloxopen/universal-ddi-go-client`, latest tag v0.4.0 (2026-07-15),
-  minimum Go 1.23, Apache 2.0. Generated with OpenAPI Generator; hand-written code lives in
+- Use `github.com/infobloxopen/universal-ddi-go-client`, latest tag v0.6.0 (2026-10-30),
+  minimum Go 1.26, Apache 2.0. Generated with OpenAPI Generator; hand-written code lives in
   `internal/` (client, rate limiter, retry) and `option/`.
 - `github.com/infobloxopen/bloxone-go-client` is deprecated and must not be used. The API
   surface is identical, only the import path changed.
@@ -28,8 +28,9 @@ c := uddi.NewAPIClient(
     option.WithClientName("uddi-operator"),
     option.WithDefaultTags(map[string]string{...}), // merged into every taggable body
     option.WithHTTPClient(httpClient),              // carries the operator's rate-limiting RoundTripper
+    option.WithRateLimitDisabled(),                 // on by default since v0.5.0
+    option.WithRetryDisabled(),                     // on by default since v0.5.0; it repeats POSTs
 )
-// option.WithRateLimit / WithRetry / WithRetryDisabled are NOT in v0.4.0 (master only).
 c.DNSConfigurationAPI    // *dnsconfig.APIClient
 c.DNSDataAPI             // *dnsdata.APIClient
 c.IPAddressManagementAPI // *ipam.APIClient (IPAM and DHCP)
@@ -99,16 +100,16 @@ Constructors with required args: `dnsconfig.NewView(name)`, `dnsdata.NewRecord(r
 
 - `primary_type`: `cloud` (served by Universal DDI DNS hosts) or `external`.
 - `view`: `dns/view/<uuid>`.
-- Nameserver assignment is mid-migration in the API. At v0.4.0 the SDK has only the
+- Nameserver assignment is mid-migration in the API. v1alpha1 uses only the
   legacy fields: `nsgs []string`, `internal_secondaries []InternalSecondary{host}`,
   `external_primaries []ExternalPrimary{type: nsg|primary, address, fqdn, nsg,
   tsig_enabled, tsig_key}` and `external_secondaries`. The API now rejects nested NSGs,
   dual-role NSGs, more than one NSG on a zone, and an NSG combined with internal
   secondaries. The "unified nameservers" model (`nameservers []Nameserver{address, fqdn,
   host, origin: external|nios-x|nios, role: primary|secondary, stealth, tsig_enabled,
-  tsig_key}` plus a read-only `version` of `v1` or `v2`, and a singular `nsg`) was merged
-  to the SDK master branch on 2026-09-10 in PR #18 and is not in any tag yet. The CRD
-  models the legacy fields with CEL guards and gains `nameservers` once a tag ships it.
+  tsig_key}` plus a read-only `version` of `v1` or `v2`, and a singular `nsg`) is in the
+  SDK since v0.5.0. The CRD models the legacy fields with CEL guards and has no
+  `nameservers` field yet.
 - `warnings []Warning` (read-only) after create / update: surface in status.
 - `mapped_subnet` / `mapping` are read-only and only set on reverse zones.
 
@@ -267,8 +268,8 @@ replaces the map, so a key left out of the patch is removed.
   HTTP 400 `The address ... already exists.` instead, which is why `uddi.IsConflict`
   counts 400 too. The reconcile loop does not depend on either: it looks up by natural key
   before every create.
-- Rate limiting: the v0.4.0 tag ships no built-in rate limiter. The operator carries its own via `golang.org/x/time/rate`, injected through `option.WithHTTPClient`. Every request waits for a token from a per-Connection limiter; the wait is observed in `uddi_operator_api_ratelimit_wait_seconds{connection}` regardless of outcome.
-- Retries: the v0.4.0 tag ships no built-in retry. The operator carries its own RoundTripper that retries 429, 502, 503 and 504 for GET, PATCH and DELETE. POST is never retried, because the API has no idempotency key: a create whose response was lost, or which was refused after it took effect, would be sent twice. A failed create is retried by the controller's requeue, which always precedes it with a natural-key lookup. Retries honour `Retry-After` in seconds or as an HTTP date; otherwise they back off exponentially with full jitter from 500 ms. At most 3 retries happen within 30 seconds of total waiting. A cancelled context or a deadline too near to fit another wait stops the retry loop. Request bodies are rewound with `GetBody`; a request that cannot be rewound is sent once. Each retry is counted in `uddi_operator_api_retries_total{connection,domain,method,code}` (the code is the status from the failed attempt). The transports are ordered retry, then rate limiter, then metrics, then the network, so every attempt waits for a limiter token and is counted under its own status. `Config.Timeout`, 30 seconds by default, bounds the whole call including token waits and backoff. When a later SDK tag brings a built-in retry, disable it: that retry would also repeat POSTs, and without an idempotency key a repeated create can make a second object.
+- Rate limiting: since v0.5.0 the SDK has a built-in rate limiter (25 requests per second, GETs excluded), which the operator disables. The operator carries its own via `golang.org/x/time/rate`, injected through `option.WithHTTPClient`. Every request waits for a token from a per-Connection limiter; the wait is observed in `uddi_operator_api_ratelimit_wait_seconds{connection}` regardless of outcome.
+- Retries: since v0.5.0 the SDK has a built-in retry, on by default, which the operator disables: it also repeats POSTs, and without an idempotency key a repeated create can make a second object. The operator carries its own RoundTripper that retries 429, 502, 503 and 504 for GET, PATCH and DELETE. POST is never retried, because the API has no idempotency key: a create whose response was lost, or which was refused after it took effect, would be sent twice. A failed create is retried by the controller's requeue, which always precedes it with a natural-key lookup. Retries honour `Retry-After` in seconds or as an HTTP date; otherwise they back off exponentially with full jitter from 500 ms. At most 3 retries happen within 30 seconds of total waiting. A cancelled context or a deadline too near to fit another wait stops the retry loop. Request bodies are rewound with `GetBody`; a request that cannot be rewound is sent once. Each retry is counted in `uddi_operator_api_retries_total{connection,domain,method,code}` (the code is the status from the failed attempt). The transports are ordered retry, then rate limiter, then metrics, then the network, so every attempt waits for a limiter token and is counted under its own status. `Config.Timeout`, 30 seconds by default, bounds the whole call including token waits and backoff.
 
 ## Examples
 

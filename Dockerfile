@@ -1,13 +1,13 @@
 # Build the manager binary.
 #
 # Builder base: registry.access.redhat.com/ubi9/go-toolset, pinned to the newest 1.27 build
-# (Go 1.27.3, rebuilt 2026-11-22), multi-arch (amd64/arm64/ppc64le/s390x). Looked up
-# 2026-11-25 via:
+# (Go 1.27.5, rebuilt 2026-12-23), multi-arch (amd64/arm64/ppc64le/s390x). Looked up
+# 2026-12-29 via:
 #   https://catalog.redhat.com/api/containers/v1/repositories/registry/registry.access.redhat.com/repository/ubi9/go-toolset/images?page_size=25&sort_by=creation_date%5Bdesc%5D
-FROM registry.access.redhat.com/ubi9/go-toolset:1.27.3-1795320499 AS builder
+FROM registry.access.redhat.com/ubi9/go-toolset:1.27.5-1798007849 AS builder
 ARG TARGETOS
 ARG TARGETARCH
-# go.mod names a newer toolchain for developer and CI builds. The image keeps Red Hat's
+# go.mod may name a newer toolchain for developer and CI builds. The image keeps Red Hat's
 # bundled toolchain instead of downloading one mid-build, which certification expects.
 ENV GOTOOLCHAIN=local
 
@@ -37,10 +37,10 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w" -a -o manager cmd/main.go
 
 # Runtime base: registry.access.redhat.com/ubi9/ubi-minimal, pinned to the 9.9 build current
-# as of 2026-11-25 (distroless cannot be Red Hat certified; ubi-minimal is the smallest
+# as of 2026-12-29 (distroless cannot be Red Hat certified; ubi-minimal is the smallest
 # certifiable base). Looked up via:
 #   https://catalog.redhat.com/api/containers/v1/repositories/registry/registry.access.redhat.com/repository/ubi9/ubi-minimal/images?page_size=10&sort_by=creation_date%5Bdesc%5D
-FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9-1795198179
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985
 
 ARG VERSION=1.0.1
 ARG RELEASE=1

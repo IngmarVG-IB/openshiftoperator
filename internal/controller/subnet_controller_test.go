@@ -49,12 +49,12 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		blockReconciler = &AddressBlockReconciler{Client: k8sClient, Runtime: testRuntime}
 	})
 
-	// makeReadySpace creates and reconciles an IPSpace CR, so its status.id can be used
+	// makeReadySpace creates and reconciles the IPSpace CR "corp", so its status.id can be used
 	// as a dependency by the Subnet CRs under test.
-	makeReadySpace := func(name string) *uddiv1alpha1.IPSpace {
+	makeReadySpace := func() *uddiv1alpha1.IPSpace {
 		sp := &uddiv1alpha1.IPSpace{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec:       uddiv1alpha1.IPSpaceSpec{Name: name},
+			ObjectMeta: metav1.ObjectMeta{Name: "corp", Namespace: ns},
+			Spec:       uddiv1alpha1.IPSpaceSpec{Name: "corp"},
 		}
 		Expect(k8sClient.Create(ctx, sp)).To(Succeed())
 		_, err := spaceReconciler.Reconcile(ctx, requestFor(sp))
@@ -123,7 +123,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("creates an explicit subnet, tags it and reports Ready", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			s := makeSubnet("openshift-lb", func(s *uddiv1alpha1.Subnet) {
 				s.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				s.Spec.Address = "10.0.10.0"
@@ -152,7 +152,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("allocates the next available subnet from an address block, and a second CR gets a different subnet", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			block := makeReadyBlock("block-10", testRootAddress, 16, space)
 
 			s := makeSubnet("next-lb", func(s *uddiv1alpha1.Subnet) {
@@ -180,7 +180,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("round trips dhcpOptions into the fake", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			s := makeSubnet("dhcp-subnet", func(s *uddiv1alpha1.Subnet) {
 				s.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				s.Spec.Address = "10.0.20.0"
@@ -203,7 +203,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("patches dhcpHost", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			s := makeSubnet("host-subnet", func(s *uddiv1alpha1.Subnet) {
 				s.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				s.Spec.Address = "10.0.30.0"
@@ -231,7 +231,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("recovers a next-available subnet whose status write was lost, without allocating twice", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			block := makeReadyBlock("block-10", testRootAddress, 16, space)
 
 			s := makeSubnet("recovered", func(s *uddiv1alpha1.Subnet) {
@@ -290,7 +290,7 @@ var _ = Describe("Subnet controller through the generic object-layer loop", func
 		})
 
 		It("deletes the Universal DDI subnet when the uid tag matches", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			s := makeSubnet("delete-me", func(s *uddiv1alpha1.Subnet) {
 				s.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				s.Spec.Address = "10.0.40.0"
