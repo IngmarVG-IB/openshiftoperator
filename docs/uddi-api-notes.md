@@ -26,11 +26,12 @@ c := uddi.NewAPIClient(
     option.WithCSPUrl("https://csp.infoblox.com"), // default
     option.WithAPIKey(key),
     option.WithClientName("uddi-operator"),
-    option.WithDefaultTags(map[string]string{...}), // merged into every taggable body
     option.WithHTTPClient(httpClient),              // carries the operator's rate-limiting RoundTripper
     option.WithRateLimitDisabled(),                 // on by default since v0.5.0
     option.WithRetryDisabled(),                     // on by default since v0.5.0; it repeats POSTs
 )
+// Never use option.WithDefaultTags: it adds the tags to every taggable body, so a PATCH that
+// leaves the tags alone would replace the object's whole tag map with just the defaults.
 c.DNSConfigurationAPI    // *dnsconfig.APIClient
 c.DNSDataAPI             // *dnsdata.APIClient
 c.IPAddressManagementAPI // *ipam.APIClient (IPAM and DHCP)
