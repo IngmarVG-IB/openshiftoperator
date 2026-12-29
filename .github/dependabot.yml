@@ -10,6 +10,10 @@ updates:
       - dependency-name: github.com/infobloxopen/universal-ddi-go-client
       - dependency-name: github.com/google/cel-go
         versions: [">= 0.32.0"]
+    groups:
+      # The k8s.io modules share one release and only build when they move together.
+      kubernetes:
+        patterns: ["k8s.io/*"]
 
   - package-ecosystem: github-actions
     directory: /

@@ -47,12 +47,12 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		spaceReconciler = &IPSpaceReconciler{Client: k8sClient, Runtime: testRuntime}
 	})
 
-	// makeReadySpace creates and reconciles an IPSpace CR, so its status.id can be used
+	// makeReadySpace creates and reconciles the IPSpace CR "corp", so its status.id can be used
 	// as a dependency by the AddressBlock CRs under test.
-	makeReadySpace := func(name string) *uddiv1alpha1.IPSpace {
+	makeReadySpace := func() *uddiv1alpha1.IPSpace {
 		sp := &uddiv1alpha1.IPSpace{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-			Spec:       uddiv1alpha1.IPSpaceSpec{Name: name},
+			ObjectMeta: metav1.ObjectMeta{Name: "corp", Namespace: ns},
+			Spec:       uddiv1alpha1.IPSpaceSpec{Name: "corp"},
 		}
 		Expect(k8sClient.Create(ctx, sp)).To(Succeed())
 		_, err := spaceReconciler.Reconcile(ctx, requestFor(sp))
@@ -102,7 +102,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		})
 
 		It("creates an explicit address block, tags it and reports Ready", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			b := makeBlock("block-10", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = testRootAddress
@@ -133,7 +133,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		})
 
 		It("allocates the next available block from a parent, and a second CR gets a different block", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			parent := makeBlock("parent", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = testRootAddress
@@ -194,7 +194,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		})
 
 		It("patches name and dhcpOptions", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			b := makeBlock("patch-me", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = "10.1.0.0"
@@ -228,7 +228,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		})
 
 		It("rejects an address change via CEL immutability", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			b := makeBlock("immutable-address", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = "10.2.0.0"
@@ -248,7 +248,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		// address that started empty for next-available allocation must stay empty, and
 		// a parentRef that was set must stay exactly as it was.
 		It("rejects adding or removing address and parentRef on a next-available block", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			parent := makeBlock("cel-parent", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = "10.20.0.0"
@@ -292,7 +292,7 @@ var _ = Describe("AddressBlock controller through the generic object-layer loop"
 		})
 
 		It("deletes the Universal DDI address block when the uid tag matches", func() {
-			space := makeReadySpace("corp")
+			space := makeReadySpace()
 			b := makeBlock("delete-me", func(b *uddiv1alpha1.AddressBlock) {
 				b.Spec.SpaceRef = uddiv1alpha1.ObjectRef{Name: space.Name}
 				b.Spec.Address = "10.4.0.0"
