@@ -26,8 +26,8 @@ import (
 	"time"
 )
 
-// Retry policy. universal-ddi-go-client v0.4.0 has no retry of its own, so the operator
-// carries one (DESIGN.md section 8).
+// Retry policy. The retry built into universal-ddi-go-client also repeats POSTs, so
+// NewSDKClient switches it off and the operator carries its own (DESIGN.md section 8).
 const (
 	// retryMaxRetries is the number of retries after the first attempt, so a request is
 	// sent at most retryMaxRetries+1 times.

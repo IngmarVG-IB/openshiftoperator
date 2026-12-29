@@ -27,9 +27,9 @@ jobs:
           go-version-file: go.mod
 
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
 
   test:
     name: Test (envtest ${{ matrix.name }})
@@ -139,7 +139,7 @@ jobs:
 
       - name: Install promtool (checksum-verified)
         env:
-          PROMETHEUS_VERSION: 3.15.0
+          PROMETHEUS_VERSION: 3.17.0
         run: |
           set -euo pipefail
           archive="prometheus-${PROMETHEUS_VERSION}.linux-amd64"

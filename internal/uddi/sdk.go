@@ -58,7 +58,7 @@ type Config struct {
 	// attempt and the backoff between retries (see newHTTPClient). Zero means 30s.
 	Timeout time.Duration
 	// Debug turns on SDK request and response logging. Never enable it against a real
-	// tenant: it writes the Authorization header.
+	// tenant: it writes whole request and response bodies.
 	Debug bool
 }
 
@@ -82,13 +82,6 @@ func (c *sdkClient) lockAllocation(address string) func() {
 }
 
 // NewSDKClient builds a Client backed by the real Universal DDI API.
-//
-// Note on options: v0.4.0 of universal-ddi-go-client exposes only WithCSPUrl,
-// WithAPIKey, WithClientName, WithDefaultTags, WithHTTPClient and WithDebug. It has no
-// WithRateLimit and no WithRetryDisabled because it carries neither a limiter nor a
-// retry loop (both were bloxone-go-client features). Rate limiting and retrying are
-// therefore applied through the custom transport chain built by newHTTPClient, and there
-// is no SDK retry to disable.
 func NewSDKClient(cfg Config) (*Client, error) {
 	if cfg.APIKey == "" {
 		return nil, ErrNoAPIKey
@@ -99,9 +92,23 @@ func NewSDKClient(cfg Config) (*Client, error) {
 	}
 	httpClient := newHTTPClient(&http.Client{Timeout: timeout}, cfg.RateLimitRPS, cfg.RateLimitBurst, cfg.ConnectionLabel)
 
+	c := &sdkClient{api: sdk.NewAPIClient(sdkOptions(cfg, httpClient)...)}
+	return &Client{DNSConfig: c, DNSData: c, IPAM: c, DHCP: c, OptionCodes: NewOptionCodeResolver(c)}, nil
+}
+
+// sdkOptions maps cfg onto the SDK's client options.
+//
+// Since v0.5.0 universal-ddi-go-client turns on a rate limiter and a retry loop of its own
+// by default. Both are switched off here, because newHTTPClient builds the operator's own.
+// The SDK retry must stay off: it also repeats POSTs, and without an idempotency key a
+// repeated create can make a second object. The SDK limiter would cap a Connection whose
+// rateLimit asks for more than its default of 25 requests per second.
+func sdkOptions(cfg Config, httpClient *http.Client) []option.ClientOption {
 	opts := []option.ClientOption{
 		option.WithAPIKey(cfg.APIKey),
 		option.WithHTTPClient(httpClient),
+		option.WithRateLimitDisabled(),
+		option.WithRetryDisabled(),
 	}
 	if cfg.CSPURL != "" {
 		opts = append(opts, option.WithCSPUrl(cfg.CSPURL))
@@ -115,9 +122,7 @@ func NewSDKClient(cfg Config) (*Client, error) {
 	if cfg.Debug {
 		opts = append(opts, option.WithDebug(true))
 	}
-
-	c := &sdkClient{api: sdk.NewAPIClient(opts...)}
-	return &Client{DNSConfig: c, DNSData: c, IPAM: c, DHCP: c, OptionCodes: NewOptionCodeResolver(c)}, nil
+	return opts
 }
 
 // --- listing and pagination ---

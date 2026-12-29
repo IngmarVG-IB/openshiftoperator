@@ -43,7 +43,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		reconciler = &FixedAddressReconciler{Client: k8sClient, Runtime: testRuntime}
 	})
 
-	makeFixedAddress := func(name, address string, matchType uddiv1alpha1.FixedAddressMatchType, matchValue string, mutate func(*uddiv1alpha1.FixedAddress)) *uddiv1alpha1.FixedAddress {
+	makeFixedAddress := func(name, address string, matchType uddiv1alpha1.FixedAddressMatchType, matchValue string) *uddiv1alpha1.FixedAddress {
 		f := &uddiv1alpha1.FixedAddress{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 			Spec: uddiv1alpha1.FixedAddressSpec{
@@ -54,9 +54,6 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 				Name:       name,
 				Hostname:   name + ".example.com",
 			},
-		}
-		if mutate != nil {
-			mutate(f)
 		}
 		Expect(k8sClient.Create(ctx, f)).To(Succeed())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(f), f)).To(Succeed())
@@ -88,7 +85,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("creates a mac-matched fixed address, tags it and reports Ready", func() {
-			f := makeFixedAddress("node-mac", "10.0.50.10", "mac", "52:54:00:aa:bb:cc", nil)
+			f := makeFixedAddress("node-mac", "10.0.50.10", "mac", "52:54:00:aa:bb:cc")
 
 			Expect(reconcileFixedAddress(f)).To(Succeed())
 
@@ -110,7 +107,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("creates a duid-matched fixed address for an IPv6 client", func() {
-			f := makeFixedAddress("node-duid", "2001:db8::50", "duid", "00:03:00:01:52:54:00:aa:bb:cc", nil)
+			f := makeFixedAddress("node-duid", "2001:db8::50", "duid", "00:03:00:01:52:54:00:aa:bb:cc")
 
 			Expect(reconcileFixedAddress(f)).To(Succeed())
 
@@ -123,7 +120,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("adopts an existing fixed address that already carries this CR's uid tag", func() {
-			f := makeFixedAddress("adopt-by-uid", "10.0.50.20", "mac", "52:54:00:aa:bb:01", nil)
+			f := makeFixedAddress("adopt-by-uid", "10.0.50.20", "mac", "52:54:00:aa:bb:01")
 
 			existing, err := testFake.CreateFixedAddress(ctx, ipam.FixedAddress{
 				Address:    "10.0.50.20",
@@ -147,7 +144,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("patches matchValue, hostname and dhcpOptions when the spec changes", func() {
-			f := makeFixedAddress("patch-me", "10.0.50.30", "mac", "52:54:00:aa:bb:02", nil)
+			f := makeFixedAddress("patch-me", "10.0.50.30", "mac", "52:54:00:aa:bb:02")
 			Expect(reconcileFixedAddress(f)).To(Succeed())
 			id := f.Status.ID
 			drainEvents()
@@ -178,7 +175,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("rejects a matchType change via CEL", func() {
-			f := makeFixedAddress("immutable-match-type", "10.0.50.40", "mac", "52:54:00:aa:bb:03", nil)
+			f := makeFixedAddress("immutable-match-type", "10.0.50.40", "mac", "52:54:00:aa:bb:03")
 			Expect(reconcileFixedAddress(f)).To(Succeed())
 
 			f.Spec.MatchType = "client_text"
@@ -188,7 +185,7 @@ var _ = Describe("FixedAddress controller through the generic object-layer loop"
 		})
 
 		It("deletes the Universal DDI fixed address when the uid tag matches", func() {
-			f := makeFixedAddress("delete-me", "10.0.50.50", "mac", "52:54:00:aa:bb:04", nil)
+			f := makeFixedAddress("delete-me", "10.0.50.50", "mac", "52:54:00:aa:bb:04")
 			Expect(reconcileFixedAddress(f)).To(Succeed())
 			id := f.Status.ID
 			drainEvents()

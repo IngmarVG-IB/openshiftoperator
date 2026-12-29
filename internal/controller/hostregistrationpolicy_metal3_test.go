@@ -132,7 +132,7 @@ var _ = Describe("HostRegistrationPolicy with Metal3 and additional interfaces",
 
 	// bareMetalHost creates a BareMetalHost in namespace and writes its status.hardware
 	// through the status subresource, as the baremetal-operator does after inspection.
-	bareMetalHost := func(namespace, bootMAC, hostname string, nics ...map[string]interface{}) *unstructured.Unstructured {
+	bareMetalHost := func(namespace, bootMAC, hostname string, nics ...map[string]interface{}) {
 		hostCounter++
 		host := &unstructured.Unstructured{}
 		host.SetGroupVersionKind(metal3api.GVK)
@@ -154,7 +154,6 @@ var _ = Describe("HostRegistrationPolicy with Metal3 and additional interfaces",
 		}
 		Expect(unstructured.SetNestedMap(host.Object, hardware, "status", "hardware")).To(Succeed())
 		Expect(k8sClient.Status().Update(ctx, host)).To(Succeed())
-		return host
 	}
 	nic := func(name, mac, ip string) map[string]interface{} {
 		return map[string]interface{}{"name": name, "mac": mac, "ip": ip}

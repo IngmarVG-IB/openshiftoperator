@@ -202,7 +202,7 @@ spec:
 
 ## AuthZone
 
-An AuthZone is an authoritative DNS zone in Universal DDI. It is served either by Universal DDI DNS hosts (primary_type: cloud) or by external nameservers (primary_type: external). Nameserver assignment is mid-migration in the API; v1alpha1 exposes only the legacy fields the SDK v0.4.0 carries: nameserver groups, internal secondaries, and external primaries/secondaries. The API rejects an NSG combined with internal secondaries, and rejects more than one NSG per zone (both enforced via CEL).
+An AuthZone is an authoritative DNS zone in Universal DDI. It is served either by Universal DDI DNS hosts (primary_type: cloud) or by external nameservers (primary_type: external). Nameserver assignment is mid-migration in the API; v1alpha1 exposes only the legacy fields: nameserver groups, internal secondaries, and external primaries/secondaries. The API rejects an NSG combined with internal secondaries, and rejects more than one NSG per zone (both enforced via CEL).
 
 **Purpose:** Create an AuthZone CR to model a Universal DDI authoritative zone. Most zones pre-exist; adopt them with `lifecycle.adoptExisting=true` and typically `lifecycle.deletionPolicy=Orphan`. New zones are created with primary_type: cloud.
 

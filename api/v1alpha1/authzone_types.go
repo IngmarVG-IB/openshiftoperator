@@ -97,8 +97,8 @@ type ExternalSecondary struct {
 // Natural key for adoption: fqdn plus view.
 //
 // Nameserver assignment is mid-migration in the API. The unified "nameservers" model
-// (API version v2) does not exist in universal-ddi-go-client v0.4.0, so v1alpha1
-// exposes only the legacy fields the SDK actually carries. The API rejects an NSG
+// (API version v2) reached universal-ddi-go-client in v0.5.0, after v1alpha1 was designed,
+// so v1alpha1 exposes only the legacy fields. The API rejects an NSG
 // combined with internal secondaries, and rejects more than one NSG on a zone, so both
 // are enforced here.
 // +kubebuilder:validation:XValidation:rule="!(has(self.nsgs) && size(self.nsgs) > 0 && has(self.internalSecondaries) && size(self.internalSecondaries) > 0)",message="nsgs and internalSecondaries cannot both be set"
