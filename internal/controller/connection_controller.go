@@ -151,6 +151,7 @@ func (r *ConnectionReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.Connection{}).
+		WithEventFilter(ignoreBookkeeping()).
 		WatchesMetadata(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(
 			func(ctx context.Context, obj client.Object) []reconcile.Request {
 				list := &uddiv1alpha1.ConnectionList{}
