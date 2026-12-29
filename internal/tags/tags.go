@@ -65,16 +65,19 @@ func Ownership(clusterID, namespace, kind, name, uid string) map[string]string {
 // Merge combines the three tag sources in the order DESIGN.md specifies: the
 // Connection's defaultTags first, then the CR's spec.tags, then the ownership tags,
 // which always win. The result is a fresh map and is never nil.
+//
+// Keys that differ only in case are one tag, because Universal DDI rejects a map that
+// carries both ("duplicate key after normalization"). The later source decides the value
+// and the spelling; within one source it is the last key in sorted order.
 func Merge(owner, connectionDefaults, spec map[string]string) map[string]string {
 	out := make(map[string]string, len(owner)+len(connectionDefaults)+len(spec))
-	for k, v := range connectionDefaults {
-		out[k] = v
-	}
-	for k, v := range spec {
-		out[k] = v
-	}
-	for k, v := range owner {
-		out[k] = v
+	for _, source := range []map[string]string{connectionDefaults, spec, owner} {
+		for _, k := range Keys(source) {
+			if stored, ok := storedKey(out, k); ok {
+				delete(out, stored)
+			}
+			out[k] = source[k]
+		}
 	}
 	return out
 }
@@ -225,18 +228,25 @@ func storedKey[V any](m map[string]V, key string) (string, bool) {
 	return found, ok
 }
 
+// valueOf returns the value of the tag the operator knows as key, whatever spelling
+// Universal DDI holds it under (see storedKey), or "" when there is none.
+func valueOf(tags map[string]string, key string) string {
+	stored, ok := storedKey(tags, key)
+	if !ok {
+		return ""
+	}
+	return tags[stored]
+}
+
 // OwnedBy reports whether the tags carry this operator's uid tag for the given CR UID.
 // An empty uid never matches, so a CR whose UID is unknown can never delete anything.
 func OwnedBy(tags map[string]string, uid string) bool {
-	if uid == "" {
-		return false
-	}
-	return tags[KeyUID] == uid
+	return uid != "" && valueOf(tags, KeyUID) == uid
 }
 
 // Managed reports whether the tags carry the operator's managed marker.
 func Managed(tags map[string]string) bool {
-	return tags[KeyManaged] == ValueManaged
+	return valueOf(tags, KeyManaged) == ValueManaged
 }
 
 // ClaimedByOther reports whether the tags show that another CR owns the object: it carries
@@ -246,15 +256,16 @@ func Managed(tags map[string]string) bool {
 // rewriting its ownership tags and either one's deletion could remove an object the other
 // still uses. The other CR's owner value is returned for messages.
 func ClaimedByOther(tags map[string]string, clusterID, owner, uid string) (string, bool) {
-	if !Managed(tags) || tags[KeyUID] == "" || tags[KeyUID] == uid {
+	holder := valueOf(tags, KeyUID)
+	if !Managed(tags) || holder == "" || holder == uid {
 		return "", false
 	}
-	if tags[KeyCluster] == clusterID && tags[KeyOwner] == owner {
+	claimant, cluster := valueOf(tags, KeyOwner), valueOf(tags, KeyCluster)
+	if cluster == clusterID && claimant == owner {
 		return "", false
 	}
-	claimant := tags[KeyOwner]
-	if c := tags[KeyCluster]; c != "" && c != clusterID {
-		claimant += " on cluster " + c
+	if cluster != "" && cluster != clusterID {
+		claimant += " on cluster " + cluster
 	}
 	return claimant, true
 }
