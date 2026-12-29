@@ -611,6 +611,8 @@ The IPSpace must have subnets or address blocks that contain the Node's register
 
 The kind of object a Node gets is decided on every reconcile from the policy's `register.mode` and whether a MAC is known. When the chosen kind changes for a Node or an interface, whether because the policy's `mode` changed or because a MAC appeared or disappeared, the same reconcile applies an object of the new kind and releases the object of the old kind (deleting it, so its finalizer releases the address according to its lifecycle policy). A Node switched from `Address` to `FixedAddress` therefore ends up with a FixedAddress and no Address, without any manual step.
 
+When the registered address of a Node or an interface changes, the operator replaces the object: `spec.address` is immutable, so it deletes the old registration and creates one with the new address as soon as the old one is gone. The registration counts as `pending` in between. With `deletionPolicy: Orphan` the old address stays behind in Universal DDI.
+
 To switch a single Node by hand instead, opt it out and back in:
 
 ```bash
