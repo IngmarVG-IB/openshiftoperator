@@ -1033,9 +1033,8 @@ Integration tests never touch objects that lack the run's tags.
 2. **MAC discovery for host registration**: resolved. Milestone 4 added the Node annotation
    and NMState's NodeNetworkState, and milestone 7 adds Metal3 `BareMetalHost` inventory as
    a third source.
-3. **Unified nameservers**: watch for the SDK tag that ships the `nameservers` /
-   `version` fields (master has them since 2026-09-10) and add them to AuthZone, including
-   adoption of `v2` zones.
+3. **Unified nameservers**: the SDK has the `nameservers` / `version` fields since v0.5.0.
+   Add them to AuthZone, including adoption of `v2` zones.
 4. **DHCP option codes by name**: worth a lookup cache in v1alpha1 or defer.
 5. **Wildcard router record**: resolved in milestone 7 by the DNSRecord source of
    DNSPublishPolicy; a hand-written wildcard Record covers clusters without DNSRecords.
@@ -1061,8 +1060,8 @@ Known limitations of the object layer as shipped:
 
 - **Deleting a CR whose Connection CR is already gone orphans the Universal DDI object**,
   with a `ConnectionMissing` Warning event, as described in section 7.
-- **Unified nameservers are not modelled**; AuthZone carries the legacy fields only, until
-  a tagged SDK ships `nameservers` (open question 3).
+- **Unified nameservers are not modelled**; AuthZone carries the legacy fields only (open
+  question 3).
 - **Kubernetes 1.29 CEL constraints.** The OpenShift 4.16 floor rules out `optionalOldSelf`
   and `oldSelf.orValue()`, so every "this optional field is immutable" rule is written at
   the spec level (`!has(oldSelf.f) && !has(self.f) || has(oldSelf.f) && has(self.f) &&
