@@ -201,10 +201,10 @@ status: { id: dns/auth_zone/<uuid>, warnings: [...], ... }
 Natural key for adoption: `fqdn` + view. Zones usually pre-exist in Universal DDI, so the
 sample uses adopt + orphan. The API is mid-migration from nameserver groups to a "unified
 nameservers" model (`nameservers` list plus a read-only `version` of `v1` or `v2`), but
-that model only exists on the SDK's untagged master branch (merged 2026-09-10, after the
-v0.4.0 tag). v1alpha1 therefore models the legacy fields only, with CEL rules for the
+that model only reached a tagged SDK in v0.5.0, after v1alpha1 was designed. v1alpha1
+therefore models the legacy fields only, with CEL rules for the
 combinations the API now rejects (more than one NSG; NSG together with internal
-secondaries). `nameservers` is added when a tagged SDK ships it. The API's read-only
+secondaries). `nameservers` can be added now that a tagged SDK ships it. The API's read-only
 `warnings` are mirrored into status.
 
 **Record**
@@ -898,7 +898,7 @@ relies on a PATCH of `tags` replacing the whole map, which the integration suite
 
 ## 8. Universal DDI client layer
 
-`internal/uddi` wraps `github.com/infobloxopen/universal-ddi-go-client` (v0.4.0) behind
+`internal/uddi` wraps `github.com/infobloxopen/universal-ddi-go-client` (v0.6.0) behind
 per-domain interfaces (`DNSConfig`, `DNSData`, `IPAM`, `DHCP`) with exactly the methods the
 adapters need. Two implementations: the real adapter over the SDK and an in-memory fake
 used by envtest and unit tests. The fake enforces the same natural-key uniqueness rules
@@ -909,11 +909,11 @@ pagination, errors and retry behaviour are documented in
 [docs/uddi-api-notes.md](docs/uddi-api-notes.md).
 
 Two SDK behaviours shape the design. Updates are PATCH and the client only serialises
-fields that were set, so adapters build partial structs. The v0.4.0 tag has no built-in
-retry or rate limiter (both exist only on the SDK's master branch), so the operator
-rate-limits with its own `http.RoundTripper` per Connection and relies on controller
-requeue plus a natural-key lookup before every create; when a later SDK tag brings the
-built-in retry, it stays disabled because there is no idempotency key. API errors are
+fields that were set, so adapters build partial structs. The SDK has had a
+built-in retry and rate limiter, both on by default, since v0.5.0; the operator disables
+both. It rate-limits with its own `http.RoundTripper` per Connection and relies on
+controller requeue plus a natural-key lookup before every create. The SDK retry stays
+disabled because it repeats POSTs and there is no idempotency key. API errors are
 wrapped with the domain, method and HTTP status, with the API key never included.
 
 Milestone 6 adds the operator's own retry and pagination. A RoundTripper retries 429, 502,
@@ -975,16 +975,16 @@ Versions as of 2026-09-14, except where marked updated:
 
 | Component | Version | Note |
 | --- | --- | --- |
-| Go | 1.27.x | latest stable is 1.27.4; 1.27 satisfies every dependency below |
+| Go | 1.27.x | latest stable is 1.27.5; 1.27 satisfies every dependency below |
 | operator-sdk | v1.42.3 | scaffolds a kubebuilder 4.6-era go/v4 layout with controller-runtime v0.21.0, k8s.io v0.33.x |
 | kubebuilder | v4.16.0 (library and CLI) | current scaffold is on controller-runtime v0.24.1, k8s.io v0.36.x |
-| controller-runtime | v0.25.3 | built against k8s v0.37 |
+| controller-runtime | v0.25.3 | built against k8s v0.37, so the k8s.io modules stay on v0.37.x until a release built against v0.38 |
 | github.com/openshift/api | pseudo-version from master | untagged module; `go get github.com/openshift/api@master` |
 | opm | v1.74.0 | file-based catalog tooling |
 | envtest | 1.29.x lane plus latest | 1.29 lane enforces the 4.16 floor |
-| Go toolchain | go1.27.4 (go.mod `toolchain`) | go1.27.3 reports GO-2026-6859 (net/http) in govulncheck, fixed in 1.27.4; the image keeps Red Hat's bundled go-toolset (1.27.3 at the time of writing) |
-| controller-gen | v0.20.1 (updated 2026-10-04) | v0.18 generates unusable apply configurations for this layout; v0.21 and later break on the `Range` kind |
-| golangci-lint | v2.15.0 (updated 2026-11-25) | prebuilt binary must be built with Go >= the module's `go` directive |
+| Go toolchain | go1.27.5 (go.mod `toolchain`, updated 2026-12-29) | go1.27.4 reports six standard-library vulnerabilities in govulncheck, fixed in 1.27.5; the image uses Red Hat's bundled go-toolset, also 1.27.5 |
+| controller-gen | v0.20.1 (updated 2026-10-04) | v0.18 generates unusable apply configurations for this layout; v0.21 and later break on the `Range` kind (still true of v0.23.0, checked 2026-12-29; its CRD output is otherwise the same) |
+| golangci-lint | v2.16.0 (updated 2026-12-29) | prebuilt binary must be built with Go >= the module's `go` directive |
 
 Decision: scaffold with operator-sdk v1.42.3 to get the OLM `bundle`, `bundle-build`,
 `catalog-build` and scorecard targets, then bump controller-runtime to v0.24.1 (and the
@@ -1033,9 +1033,8 @@ Integration tests never touch objects that lack the run's tags.
 2. **MAC discovery for host registration**: resolved. Milestone 4 added the Node annotation
    and NMState's NodeNetworkState, and milestone 7 adds Metal3 `BareMetalHost` inventory as
    a third source.
-3. **Unified nameservers**: watch for the SDK tag that ships the `nameservers` /
-   `version` fields (master has them since 2026-09-10) and add them to AuthZone, including
-   adoption of `v2` zones.
+3. **Unified nameservers**: the SDK has the `nameservers` / `version` fields since v0.5.0.
+   Add them to AuthZone, including adoption of `v2` zones.
 4. **DHCP option codes by name**: worth a lookup cache in v1alpha1 or defer.
 5. **Wildcard router record**: resolved in milestone 7 by the DNSRecord source of
    DNSPublishPolicy; a hand-written wildcard Record covers clusters without DNSRecords.
@@ -1061,8 +1060,8 @@ Known limitations of the object layer as shipped:
 
 - **Deleting a CR whose Connection CR is already gone orphans the Universal DDI object**,
   with a `ConnectionMissing` Warning event, as described in section 7.
-- **Unified nameservers are not modelled**; AuthZone carries the legacy fields only, until
-  a tagged SDK ships `nameservers` (open question 3).
+- **Unified nameservers are not modelled**; AuthZone carries the legacy fields only (open
+  question 3).
 - **Kubernetes 1.29 CEL constraints.** The OpenShift 4.16 floor rules out `optionalOldSelf`
   and `oldSelf.orValue()`, so every "this optional field is immutable" rule is written at
   the spec level (`!has(oldSelf.f) && !has(self.f) || has(oldSelf.f) && has(self.f) &&

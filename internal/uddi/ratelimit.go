@@ -25,9 +25,8 @@ import (
 
 // rateLimitedTransport applies a client-side token bucket to every Universal DDI
 // request, and records how long each one waited for its token in apiRateLimitWait.
-// universal-ddi-go-client v0.4.0 ships no limiter and no retry of its own (unlike the
-// deprecated bloxone-go-client), so the limiter lives here and the retry loop lives in
-// retry.go. Because retryTransport sits outside this transport, a retried request waits
+// The limiter lives here and the retry loop in retry.go; NewSDKClient switches off the
+// ones built into universal-ddi-go-client. Because retryTransport sits outside this transport, a retried request waits
 // for a fresh token like any other.
 type rateLimitedTransport struct {
 	base       http.RoundTripper

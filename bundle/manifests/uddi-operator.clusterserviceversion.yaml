@@ -458,7 +458,7 @@ metadata:
     capabilities: Basic Install
     categories: Networking
     containerImage: quay.io/ingmarorg/uddi-operator:v1.0.1
-    createdAt: "2026-11-26T09:50:53Z"
+    createdAt: "2026-12-29T21:40:20Z"
     olm.skipRange: <1.0.1
     operators.operatorframework.io/builder: operator-sdk-v1.42.3
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4

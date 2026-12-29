@@ -20,8 +20,8 @@ infrastructure has yet to confirm. The plan for closing them is in [ROADMAP.md](
   `Ready=False/DependencyNotReady` until it resolves again.
 - **Unified nameservers are not modelled.** AuthZone carries the legacy `nsgs` /
   `internalSecondaries` / `externalPrimaries` fields only. The API's `nameservers` model
-  exists only on the SDK's untagged master branch, so `spec.nameservers` waits for a
-  tagged SDK (DESIGN.md open question 3).
+  reached the SDK in v0.5.0 and has no `spec.nameservers` field yet (DESIGN.md open
+  question 3).
 - **One CR manages a Universal DDI object at a time.** `adoptExisting` refuses an object
   another CR manages. To share a zone across namespaces, adopt it once and reference it from
   other DNSPublishPolicies by `id` and `fqdn`; objects referenced by other kinds still need
