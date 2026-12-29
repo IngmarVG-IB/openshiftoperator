@@ -219,22 +219,37 @@ when the operator's ClusterServiceVersion (CSV) is regenerated. If you enable th
 overlay or network policies in production, the CSV's install instructions should document
 that the security settings are already applied and refer to this section.
 
-## Configuring the release workflow's quay.io credentials
+## Releasing
 
-[`release.yml`](../.github/workflows/release.yml) pushes the manager image, the OLM bundle
-image and the file-based catalog image to `quay.io/ingmarorg` on every `v*` tag. It
-authenticates with `docker/login-action` using two repository secrets:
+Releases are published by [`release.yml`](../.github/workflows/release.yml), which runs when
+a version tag is pushed. It runs all CI jobs on the tagged commit first and stops if one
+fails. Then it pushes the manager, OLM bundle and catalog images to `quay.io/ingmarorg` for
+amd64 and arm64, and creates the GitHub release with generated notes.
 
-1. In quay.io, create (or reuse) a robot account under the `ingmarorg` organization with
-   write access to the `uddi-operator`, `uddi-operator-bundle` and `uddi-operator-catalog`
-   repositories (quay.io lets a single robot account be granted write access to multiple
-   repositories, or to the whole organization).
-2. In the GitHub repository, go to **Settings > Secrets and variables > Actions** and add:
-   - `QUAY_USERNAME` - the robot account name, e.g. `ingmarorg+uddi_operator_ci`.
-   - `QUAY_PASSWORD` - the robot account's token (from quay.io's robot account "Credentials"
-     tab; treat it like a password, not a personal login password).
-3. Push a tag matching `v*` (e.g. `git tag v1.0.0 && git push origin v1.0.0`) to trigger the
-   workflow.
+1. Set the new version in a pull request: `VERSION` in the `Makefile`, `ARG VERSION` in the
+   `Dockerfile`, and `containerImage` and `olm.skipRange` in
+   `config/manifests/bases/uddi-operator.clusterserviceversion.yaml`. Then run
+   `make bundle`, which updates `config/manager/kustomization.yaml` and `bundle/`.
+   `hack/check-version.sh` checks that they agree; CI runs it too.
+2. After the merge, tag that commit and push the tag, for example
+   `git tag v1.0.2 && git push origin v1.0.2`.
+3. Edit the release notes on GitHub if you want more than the generated ones. A release (or
+   draft) that already exists for the tag is left as it is.
 
-No other secrets are required: `ci.yml`'s `bundle` and `image` jobs never push, so they run
-without registry credentials.
+`olm.skipRange` has to name the new version. The catalog holds one version only, so OLM
+upgrades an older installation only when the range covers it.
+
+A tag with a suffix, such as `v1.1.0-rc.1`, is published as a pre-release and does not move
+the `latest` image tag.
+
+### Credentials
+
+The images need two repository secrets, under **Settings > Secrets and variables > Actions**:
+
+- `QUAY_USERNAME`: the name of a quay.io robot account, e.g. `ingmarorg+uddi_operator_ci`,
+  with write access to the `uddi-operator`, `uddi-operator-bundle` and
+  `uddi-operator-catalog` repositories.
+- `QUAY_PASSWORD`: that robot account's token. Treat it like a password.
+
+The GitHub release uses the workflow's own `GITHUB_TOKEN`. CI never pushes an image, so it
+runs without registry credentials.

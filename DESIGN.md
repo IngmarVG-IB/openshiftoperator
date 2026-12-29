@@ -1012,7 +1012,8 @@ Makefile assumes a Unix toolchain, so Windows users should run `make` workflows 
   amd64 and arm64 via `docker buildx`.
 - GitHub Actions: `ci.yml` (lint, unit tests, envtest, `operator-sdk bundle validate` with
   the `operatorframework` suite and `operatorhub` validator) on every push and PR;
-  `release.yml` on tags builds and pushes image, bundle and catalog.
+  `release.yml` on tags runs the same jobs, builds and pushes image, bundle and catalog
+  for amd64 and arm64, and creates the GitHub release.
 - Versioning: semver tags.
 
 ## 13. Testing strategy
