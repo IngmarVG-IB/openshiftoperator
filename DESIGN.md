@@ -835,6 +835,11 @@ Steps per reconcile:
 7. Write status: id, observed fields, `Synced`, `Ready`, `lastSyncTime`. Requeue after the
    Connection's `resyncInterval` for drift detection.
 
+An update event in which only bookkeeping changed (`lastSyncTime`, a Connection's
+`lastVerifiedTime`, utilization counters, a Node's heartbeat) wakes no controller
+(`internal/controller/predicates.go`). Otherwise the status write that ends a sync would
+start the next one, and wake every dependent object too.
+
 Spec fields that Universal DDI does not allow to change (addresses, fqdn, record type,
 match type) are immutable via CEL `self == oldSelf` rules on the CRD, so the failure is at
 admission time rather than a permanently unready object. Optional fields cannot use that

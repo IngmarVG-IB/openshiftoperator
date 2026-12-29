@@ -295,6 +295,39 @@ var _ = Describe("Every controller under a real manager", Ordered, func() {
 		Expect(rec.Status.Zone).To(Equal(zone.Status.ID))
 	})
 
+	It("does not sync an object again because its lastSyncTime was written", func() {
+		secretAndConnection("quiet-connection")
+		v := &uddiv1alpha1.View{
+			ObjectMeta: metav1.ObjectMeta{Name: "quiet-view", Namespace: mgrNS},
+			Spec: uddiv1alpha1.ViewSpec{
+				CommonSpec: uddiv1alpha1.CommonSpec{
+					ConnectionRef: uddiv1alpha1.ConnectionRef{Name: "quiet-connection"},
+				},
+				Name: "quiet-view",
+			},
+		}
+		Expect(k8sClient.Create(ctx, v)).To(Succeed())
+		Eventually(readyCondition(v, func() []metav1.Condition { return v.Status.Conditions })).
+			WithTimeout(settle).WithPolling(poll).
+			Should(HaveField("Status", metav1.ConditionTrue))
+		reads := func() int { return mgrFake.CallCount("GetView") }
+		last := -1
+		Eventually(func() bool {
+			previous := last
+			last = reads()
+			return last == previous
+		}).WithTimeout(settle).WithPolling(poll).MustPassRepeatedly(5).Should(BeTrue())
+
+		// What every sync writes. The other Views of this suite are synced and stay quiet.
+		before := reads()
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(v), v)).To(Succeed())
+		patch := client.MergeFrom(v.DeepCopy())
+		stamp := metav1.NewTime(v.Status.LastSyncTime.Add(time.Hour))
+		v.Status.LastSyncTime = &stamp
+		Expect(k8sClient.Status().Patch(ctx, v, patch)).To(Succeed())
+		Consistently(reads).WithTimeout(2 * time.Second).WithPolling(poll).Should(Equal(before))
+	})
+
 	It("requeues a waiting View when its Connection turns Ready", func() {
 		v := &uddiv1alpha1.View{
 			ObjectMeta: metav1.ObjectMeta{Name: "waiting-view", Namespace: mgrNS},

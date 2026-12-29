@@ -81,6 +81,7 @@ func (r *IPSpaceReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.IPSpace{}).
+		WithEventFilter(ignoreBookkeeping()).
 		Watches(
 			&uddiv1alpha1.Connection{},
 			handler.EnqueueRequestsFromMapFunc(EnqueueForIndex(mgr.GetClient(), IndexConnectionRef, newIPSpaceList)),

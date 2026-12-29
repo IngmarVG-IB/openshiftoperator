@@ -654,6 +654,7 @@ func (r *HostRegistrationPolicyReconciler) SetupWithManager(mgr ctrl.Manager) er
 
 	bldr := ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.HostRegistrationPolicy{}).
+		WithEventFilter(ignoreBookkeeping()).
 		Watches(&corev1.Node{}, toClusterPolicies).
 		Watches(&uddiv1alpha1.Address{}, toOwningPolicy).
 		Watches(&uddiv1alpha1.FixedAddress{}, toOwningPolicy).

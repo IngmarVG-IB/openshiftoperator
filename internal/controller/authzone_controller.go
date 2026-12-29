@@ -87,6 +87,7 @@ func (r *AuthZoneReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.AuthZone{}).
+		WithEventFilter(ignoreBookkeeping()).
 		Watches(
 			&uddiv1alpha1.Connection{},
 			handler.EnqueueRequestsFromMapFunc(EnqueueForIndex(mgr.GetClient(), IndexConnectionRef, newAuthZoneList)),

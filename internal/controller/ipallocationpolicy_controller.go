@@ -1015,6 +1015,7 @@ func (r *IPAllocationPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error 
 
 	bldr := ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.IPAllocationPolicy{}).
+		WithEventFilter(ignoreBookkeeping()).
 		Watches(&corev1.Service{}, handler.EnqueueRequestsFromMapFunc(enqueueNamespaceIPAllocationPolicies(mgr.GetClient()))).
 		Watches(&uddiv1alpha1.Address{}, handler.EnqueueRequestsFromMapFunc(enqueueForAddressPolicy())).
 		Watches(
