@@ -1,7 +1,7 @@
 # uddi-operator roadmap
 
 Milestones 1 to 4, 6 and 7 are implemented. Milestone 5, proving the operator on a real
-tenant and a real cluster, has not started and comes next; milestones 8 to 10 follow. This
+tenant and a real cluster, has started and comes next; milestones 8 to 10 follow. This
 document plans everything from here to a supported 1.0 and names what stays out of scope.
 Open caveats in what is built are listed in [docs/limitations.md](docs/limitations.md).
 [DESIGN.md](DESIGN.md) remains the architecture reference; every item below that changes
@@ -15,14 +15,15 @@ behaviour gets a design section there before it is built.
 | 2 DNS publishing | implemented | DNSPublishPolicy for Routes, Ingresses, LoadBalancer Services |
 | 3 IP allocation | implemented | IPAllocationPolicy with MetalLB, Cilium and kube-vip assignment |
 | 4 Host registration | implemented | HostRegistrationPolicy with annotation and NMState MAC discovery |
-| 5 Prove it on real infrastructure | not started, next | |
+| 5 Prove it on real infrastructure | started, next | integration suite passed against a real tenant, one install through OLM on OpenShift 4.22 |
 | 6 Harden the object layer | implemented | tag removal, metrics and alerts, retries and pagination, deployment hardening |
 | 7 Complete the integration layer | implemented | DNSRecord, Node and HTTPRoute sources, dual-stack, EgressIP, MetalLB mirroring, Metal3 MACs |
 
-Everything implemented so far is proven against an in-memory fake of Universal DDI and against envtest
-on Kubernetes 1.29 and 1.36. Nothing has yet touched a real tenant or a real cluster. That
-gap is the first thing the rest of the plan closes, because every later decision (API
-stability, distribution, scale) depends on what the real API does.
+Everything implemented so far is proven against an in-memory fake of Universal DDI and against
+envtest on Kubernetes 1.29 and the current release. The object layer and a Route-driven
+DNSPublishPolicy have also run once, by hand, against a real tenant and cluster; the other
+integrations have not. That gap is the first thing the rest of the plan closes, because every
+later decision (API stability, distribution, scale) depends on what the real API does.
 
 ## What "done" means
 
@@ -50,9 +51,8 @@ Goal: replace assumptions with evidence before hardening or distributing anythin
 
 1. **Real-tenant integration run.** Run `make test-integration` against a sandbox tenant
    with a run-scoped prefix (the suite exists and cleans up by tag). Feed every `VERDICT`
-   line back into `docs/uddi-api-notes.md`. This closes open questions 1, 6, 7 and 8 of
-   DESIGN.md section 14: tag lookup behaviour, recycle-bin visibility and name reuse after
-   delete, duplicate-create status codes, option code id prefix.
+   line back into `docs/uddi-api-notes.md`. Done by hand on 2026-11-30, which closed open
+   questions 6, 7 and 8 of DESIGN.md section 14. Question 1, tag lookup at scale, is open.
 2. **Fake fidelity.** Where the tenant disagrees with the fake (status codes, list
    semantics after delete, `_tfilter` edge cases, next-available concurrency), change the
    fake first, watch which envtest specs go red, then fix the adapters. The fake is the
@@ -228,8 +228,7 @@ signed release tag.
 
 ## Immediate next steps
 
-1. Run the real-tenant integration suite against a sandbox tenant and record the results
-   in `docs/uddi-api-notes.md`.
-2. Install on a real OpenShift 4.16+ cluster the same week, because its findings decide
-   the size of the remaining hardening work.
+1. Turn the manual OpenShift run into `docs/smoke-test.md` and extend it to MetalLB,
+   EgressIP and host registration, which no real cluster has exercised yet.
+2. Make the `test-e2e` workflow green on pull requests.
 3. Cut the next minor release once milestone 5's exit criteria are met.
