@@ -24,6 +24,8 @@ import (
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
@@ -54,7 +56,9 @@ type Resolver struct {
 // enough, so the manager's uncached API reader can be used before the cache starts.
 //
 // Order: the CLUSTER_ID environment variable, then the OpenShift ClusterVersion object
-// named "version" (spec.clusterID), then the UID of the kube-system namespace.
+// named "version" (spec.clusterID), then the UID of the kube-system namespace. The last
+// one is only used when there is no ClusterVersion to read; any other failure to read it is
+// returned.
 func (r *Resolver) Get(ctx context.Context, c client.Reader) (string, error) {
 	r.once.Do(func() {
 		r.id, r.err = discover(ctx, c)
@@ -76,11 +80,18 @@ func discover(ctx context.Context, c client.Reader) (string, error) {
 	cv := &unstructured.Unstructured{}
 	cv.SetGroupVersionKind(clusterVersionGVK)
 	err := c.Get(ctx, types.NamespacedName{Name: "version"}, cv)
-	if err == nil {
+	switch {
+	case err == nil:
 		id, found, ferr := unstructured.NestedString(cv.Object, "spec", "clusterID")
 		if ferr == nil && found && id != "" {
 			return id, nil
 		}
+	case apierrors.IsNotFound(err), meta.IsNoMatchError(err), apierrors.IsForbidden(err):
+		// Not OpenShift, or not readable for this service account: use the fallback.
+	default:
+		// The id ends up in the ownership tags. Falling back on a transient failure would
+		// give an OpenShift cluster another identity until the next restart.
+		return "", fmt.Errorf("clusterid: reading ClusterVersion: %w", err)
 	}
 
 	ns := &corev1.Namespace{}
