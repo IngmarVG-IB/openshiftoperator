@@ -2,7 +2,7 @@
 # controller-runtime with its authentication and authorization filter) for OpenShift
 # user-workload monitoring and for a plain Prometheus Operator.
 #
-# Differences from the kubebuilder scaffold in ../../prometheus:
+# Differences from the ServiceMonitor kubebuilder scaffolds:
 #  - The bearer token comes from a Secret (`authorization`), not from `bearerTokenFile`.
 #    OpenShift's user-workload Prometheus does not let a ServiceMonitor read files from its
 #    own file system, so `bearerTokenFile` is rejected there.

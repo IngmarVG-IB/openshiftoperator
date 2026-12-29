@@ -224,12 +224,6 @@ func ParentOfNextAvailable(address string) (parent, suffix string, ok bool) {
 	return "", "", false
 }
 
-// IsNextAvailable reports whether address is a next-available expression of any form.
-func IsNextAvailable(address string) bool {
-	_, _, ok := ParentOfNextAvailable(address)
-	return ok
-}
-
 // TagFilter builds a _tfilter expression in the form Universal DDI expects: both the
 // key and the value single-quoted, clauses joined with " and ", for example
 // `'uddi_operator_uid'=='1234' and 'uddi_operator_managed'=='true'`. Keys are sorted so
