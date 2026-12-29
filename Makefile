@@ -383,13 +383,17 @@ CATALOG_IMG ?= $(IMAGE_TAG_BASE)-catalog:v$(VERSION)
 CATALOG_DIR ?= catalog
 CATALOG_PACKAGE_DIR ?= $(CATALOG_DIR)/uddi-operator
 
-# Build a file-based catalog. The legacy 'opm index add' sqlite flow is deprecated
+# Extra flags for `opm render`. CI uses this to render the ./bundle directory instead of a
+# pushed bundle image.
+OPM_RENDER_FLAGS ?=
+
+# Generate a file-based catalog. The legacy 'opm index add' sqlite flow is deprecated
 # upstream; this instead renders the (already-pushed) bundle image's declarative config
 # with 'opm render' into $(CATALOG_PACKAGE_DIR), writes the olm.package and olm.channel
-# blobs (single channel: alpha), generates catalog.Dockerfile with 'opm generate
-# dockerfile', and builds the catalog image from it.
-.PHONY: catalog-build
-catalog-build: opm ## Build a file-based catalog image from the pushed bundle image(s).
+# blobs (single channel: alpha) and generates catalog.Dockerfile with 'opm generate
+# dockerfile', on the opm image of the same version as the opm used here.
+.PHONY: catalog
+catalog: opm ## Generate the file-based catalog and its Dockerfile from the pushed bundle image(s).
 	rm -rf $(CATALOG_PACKAGE_DIR)
 	mkdir -p $(CATALOG_PACKAGE_DIR)
 	{ \
@@ -398,7 +402,7 @@ catalog-build: opm ## Build a file-based catalog image from the pushed bundle im
 		echo "name: uddi-operator"; \
 		echo "defaultChannel: alpha"; \
 	} > $(CATALOG_PACKAGE_DIR)/package.yaml
-	$(OPM) render $(BUNDLE_IMGS) -o yaml > $(CATALOG_PACKAGE_DIR)/bundle.yaml
+	$(OPM) render $(BUNDLE_IMGS) $(OPM_RENDER_FLAGS) -o yaml > $(CATALOG_PACKAGE_DIR)/bundle.yaml
 	{ \
 		echo "---"; \
 		echo "schema: olm.channel"; \
@@ -409,7 +413,12 @@ catalog-build: opm ## Build a file-based catalog image from the pushed bundle im
 	} > $(CATALOG_PACKAGE_DIR)/channel.yaml
 	$(OPM) validate $(CATALOG_PACKAGE_DIR)
 	rm -f $(CATALOG_DIR).Dockerfile
-	$(OPM) generate dockerfile $(CATALOG_DIR)
+	$(OPM) generate dockerfile $(CATALOG_DIR) \
+		--base-image quay.io/operator-framework/opm:$(OPM_VERSION) \
+		--builder-image quay.io/operator-framework/opm:$(OPM_VERSION)
+
+.PHONY: catalog-build
+catalog-build: catalog ## Build a file-based catalog image from the pushed bundle image(s).
 	$(CONTAINER_TOOL) build -f $(CATALOG_DIR).Dockerfile -t $(CATALOG_IMG) .
 
 # Push the catalog image.
