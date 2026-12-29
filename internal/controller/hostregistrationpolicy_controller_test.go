@@ -323,6 +323,45 @@ var _ = Describe("HostRegistrationPolicy controller", func() {
 		Expect(collectEvents()).To(ContainElement(ContainSubstring("Released")))
 	})
 
+	It("replaces the registration of a Node whose address changed, without holding up the other Nodes", func() {
+		space := readySpace("space-readdress")
+		withMAC := newNode(nil, map[string]string{"uddi.infoblox.com/mac": "52:54:00:aa:bb:07"}, corev1.NodeInternalIP, "10.1.0.70")
+		noMAC := newNode(nil, nil, corev1.NodeInternalIP, "10.1.0.71")
+
+		policy := &uddiv1alpha1.HostRegistrationPolicy{
+			ObjectMeta: metav1.ObjectMeta{Name: "readdress", Namespace: ns},
+			Spec: uddiv1alpha1.HostRegistrationPolicySpec{
+				Selector: selectorFor(nil),
+				SpaceRef: uddiv1alpha1.ObjectRef{Name: space.Name},
+			},
+		}
+		Expect(k8sClient.Create(ctx, policy)).To(Succeed())
+		Expect(reconcilePolicy(policy)).To(Succeed())
+		oldFixed, oldAddress := getFixedAddress(policy, withMAC.Name), getAddress(policy, noMAC.Name)
+
+		// Both Nodes come back with another IP, and a third one joins. spec.address is
+		// immutable on both kinds, so applying the new address in place is rejected.
+		for node, ip := range map[*corev1.Node]string{withMAC: "10.1.0.170", noMAC: "10.1.0.171"} {
+			node.Status.Addresses = []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: ip}}
+			Expect(k8sClient.Status().Update(ctx, node)).To(Succeed())
+		}
+		joined := newNode(nil, nil, corev1.NodeInternalIP, "10.1.0.72")
+
+		Expect(reconcilePolicy(policy)).To(Succeed())
+		Expect(getAddress(policy, joined.Name).Spec.Address).To(Equal("10.1.0.72"))
+		Expect(policy.Status.Pending).To(Equal(int32(3)))
+		Expect(readyConditionOf(policy).Status).To(Equal(metav1.ConditionFalse))
+
+		// Neither old object has a finalizer here, so both are gone and the next pass, woken
+		// by the delete in a running manager, registers the new addresses.
+		Expect(reconcilePolicy(policy)).To(Succeed())
+		newFixed, newAddress := getFixedAddress(policy, withMAC.Name), getAddress(policy, noMAC.Name)
+		Expect(newFixed.Spec.Address).To(Equal("10.1.0.170"))
+		Expect(newFixed.UID).NotTo(Equal(oldFixed.UID))
+		Expect(newAddress.Spec.Address).To(Equal("10.1.0.171"))
+		Expect(newAddress.UID).NotTo(Equal(oldAddress.UID))
+	})
+
 	It("reads the MAC from NodeNetworkState by matching the registered address when no annotation is set", func() {
 		space := readySpace("space-3a")
 		node := newNode(nil, nil, corev1.NodeInternalIP, "10.1.0.30")

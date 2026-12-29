@@ -195,15 +195,32 @@ func (r *HostRegistrationPolicyReconciler) Reconcile(ctx context.Context, req ct
 	plan := hostreg.Compute(hostreg.PlanInput{Policy: policy, Nodes: views, Space: space, Spaces: spaces, Existing: existing})
 
 	// Step 7: ensure.
-	prior := make(map[registrationKey]bool, len(existing))
+	prior := make(map[registrationKey]hostreg.RegistrationState, len(existing))
 	for _, e := range existing {
-		prior[registrationKey{e.Kind, e.Name}] = true
+		prior[registrationKey{e.Kind, e.Name}] = e
 	}
 	// created counts objects that did not exist before this reconcile. The planner only
 	// counts registrations it could observe, so these are added to pending below; without
 	// that the first reconcile would report Ready with nothing registered and flap.
 	created := int32(0)
 	for _, d := range plan.Ensure {
+		old, existed := prior[registrationKey{d.Kind, d.Name}]
+		if existed && old.Address != d.Address() {
+			// The Node has another address now, and spec.address is immutable. Delete the
+			// old registration and let the watch on it create the new one once it is gone,
+			// as DNSPublishPolicy does for a Record that moves to another zone. Applying
+			// over it would fail forever and hold up every Node after this one.
+			log.Info("replacing a registration whose address changed", "kind", d.Kind, "name", d.Name,
+				"from", old.Address, "to", d.Address())
+			if err := r.deleteRegistration(ctx, policy.Namespace, hostreg.Release{Name: d.Name, Kind: d.Kind}); err != nil {
+				return ctrl.Result{}, err
+			}
+			if old.Ready {
+				plan.Registered--
+				plan.Pending++
+			}
+			continue
+		}
 		obj, err := desiredRegistrationApplyConfiguration(policy, d)
 		if err != nil {
 			return ctrl.Result{}, err
@@ -211,7 +228,7 @@ func (r *HostRegistrationPolicyReconciler) Reconcile(ctx context.Context, req ct
 		if err := r.Apply(ctx, obj, client.FieldOwner(hostreg.FieldManager), client.ForceOwnership); err != nil {
 			return ctrl.Result{}, fmt.Errorf("applying %s %s: %w", d.Kind, d.Name, err)
 		}
-		if !prior[registrationKey{d.Kind, d.Name}] {
+		if !existed {
 			created++
 			r.Runtime.Eventf(policy, nodeByName[d.Node.Name], corev1.EventTypeNormal, "Registered", uddisync.ActionRegister,
 				"registered %s %s for Node %s%s", d.Kind, d.Name, d.Node.Name, interfaceSuffix(d.Interface))
@@ -394,19 +411,19 @@ func (r *HostRegistrationPolicyReconciler) listExisting(ctx context.Context, pol
 	out := make([]hostreg.RegistrationState, 0, len(addrList.Items)+len(fixedList.Items))
 	for i := range addrList.Items {
 		a := &addrList.Items[i]
-		out = append(out, registrationStateOf(a.Name, hostreg.KindAddress, a.Labels, a.Status.Conditions))
+		out = append(out, registrationStateOf(a.Name, hostreg.KindAddress, a.Labels, a.Spec.Address, a.Status.Conditions))
 	}
 	for i := range fixedList.Items {
 		f := &fixedList.Items[i]
-		out = append(out, registrationStateOf(f.Name, hostreg.KindFixedAddress, f.Labels, f.Status.Conditions))
+		out = append(out, registrationStateOf(f.Name, hostreg.KindFixedAddress, f.Labels, f.Spec.Address, f.Status.Conditions))
 	}
 	return out, nil
 }
 
 // registrationStateOf builds one hostreg.RegistrationState from a generated object's
-// name, kind, labels (node and interface) and Ready condition.
-func registrationStateOf(name string, kind hostreg.RegistrationKind, lbls map[string]string, conditions []metav1.Condition) hostreg.RegistrationState {
-	st := hostreg.RegistrationState{Name: name, Kind: kind, Node: lbls[hostreg.LabelNode], Interface: lbls[hostreg.LabelInterface]}
+// name, kind, labels (node and interface), spec.address and Ready condition.
+func registrationStateOf(name string, kind hostreg.RegistrationKind, lbls map[string]string, address string, conditions []metav1.Condition) hostreg.RegistrationState {
+	st := hostreg.RegistrationState{Name: name, Kind: kind, Node: lbls[hostreg.LabelNode], Interface: lbls[hostreg.LabelInterface], Address: address}
 	if cond := meta.FindStatusCondition(conditions, uddiv1alpha1.ConditionReady); cond != nil {
 		st.Ready = cond.Status == metav1.ConditionTrue
 		if !st.Ready {

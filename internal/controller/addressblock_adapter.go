@@ -194,6 +194,6 @@ func (addressblockAdapter) TagsOf(current *ipam.AddressBlock) map[string]string 
 	return uddi.FromAPITags(current.Tags)
 }
 
-// strp returns a pointer to a copy of s. Shared by the IPAM adapters (addressblock,
-// subnet) whose SDK fields are string pointers.
+// strp returns a pointer to a copy of s, the empty string included. Shared by the IPAM and
+// DHCP adapters, whose SDK fields are string pointers.
 func strp(s string) *string { return &s }
