@@ -120,15 +120,15 @@ func (rangeAdapter) Diff(spec *uddiv1alpha1.RangeSpec, deps uddisync.Deps, t tag
 	changed := false
 
 	if strPtr(current.Name) != spec.Name {
-		patch.Name = optStr(spec.Name)
+		patch.Name = strp(spec.Name)
 		changed = true
 	}
 	if strPtr(current.Comment) != spec.Comment {
-		patch.Comment = optStr(spec.Comment)
+		patch.Comment = strp(spec.Comment)
 		changed = true
 	}
 	if strPtr(current.DhcpHost) != spec.DHCPHost {
-		patch.DhcpHost = optStr(spec.DHCPHost)
+		patch.DhcpHost = strp(spec.DHCPHost)
 		changed = true
 	}
 	if !sameOptionItems(current.DhcpOptions, spec.DHCPOptions, deps) {
@@ -184,7 +184,8 @@ func (rangeAdapter) TagsOf(current *ipam.Range) map[string]string {
 
 // optStr returns nil for an empty string, otherwise a pointer to a copy of s. Shared by
 // the Range, Address and FixedAddress adapters for optional string fields the SDK models
-// as *string.
+// as *string. It is for creates only: a nil field is left out of the request, so a patch
+// that has to clear a field uses strp.
 func optStr(s string) *string {
 	if s == "" {
 		return nil

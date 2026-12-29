@@ -125,15 +125,15 @@ func (fixedaddressAdapter) Diff(spec *uddiv1alpha1.FixedAddressSpec, deps uddisy
 		changed = true
 	}
 	if strPtr(current.Name) != spec.Name {
-		patch.Name = optStr(spec.Name)
+		patch.Name = strp(spec.Name)
 		changed = true
 	}
 	if strPtr(current.Hostname) != spec.Hostname {
-		patch.Hostname = optStr(spec.Hostname)
+		patch.Hostname = strp(spec.Hostname)
 		changed = true
 	}
 	if strPtr(current.Comment) != spec.Comment {
-		patch.Comment = optStr(spec.Comment)
+		patch.Comment = strp(spec.Comment)
 		changed = true
 	}
 	if boolPtr(current.DisableDhcp) != spec.DisableDHCP {

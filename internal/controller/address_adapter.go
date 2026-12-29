@@ -168,15 +168,15 @@ func (addressAdapter) Diff(spec *uddiv1alpha1.AddressSpec, deps uddisync.Deps, t
 		changed = true
 	}
 	if strPtr(current.Hwaddr) != spec.HWAddr {
-		patch.Hwaddr = optStr(spec.HWAddr)
+		patch.Hwaddr = strp(spec.HWAddr)
 		changed = true
 	}
 	if strPtr(current.Interface) != spec.Interface {
-		patch.Interface = optStr(spec.Interface)
+		patch.Interface = strp(spec.Interface)
 		changed = true
 	}
 	if strPtr(current.Comment) != spec.Comment {
-		patch.Comment = optStr(spec.Comment)
+		patch.Comment = strp(spec.Comment)
 		changed = true
 	}
 	if merged, tagsChanged := tags.ForPatchAPI(current.Tags, t); tagsChanged {
