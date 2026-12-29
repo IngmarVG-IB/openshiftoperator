@@ -769,6 +769,7 @@ func (r *DNSPublishPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 	bldr := ctrl.NewControllerManagedBy(mgr).
 		For(&uddiv1alpha1.DNSPublishPolicy{}).
+		WithEventFilter(ignoreBookkeeping()).
 		Owns(&uddiv1alpha1.Record{}).
 		Watches(&networkingv1.Ingress{}, toNamespacePolicies).
 		Watches(&corev1.Service{}, toNamespacePolicies).
